@@ -1,24 +1,5 @@
-let council;
+// Edencell Railway — App Entry Point
+// All logic is inline in index.html as a single-module app for APK simplicity
+// Scenarios and domain logic can be moved here as the project grows
 
-function init() {
-    const status = document.getElementById('status');
-    const logDiv = document.getElementById('log');
-    
-    log('✅ Railway module loaded');
-    
-    council = createCouncil();
-    log(`✅ Council ready — ${council.length} councillors`);
-    
-    status.textContent = '🚂 Edencell Railway — Ready!';
-    log('✅ All systems go!');
-}
-
-function log(msg) {
-    const logDiv = document.getElementById('log');
-    if (logDiv) {
-        logDiv.innerHTML += msg + '<br>';
-    }
-    console.log(msg);
-}
-
-window.onload = init;
+console.log('🚂 Edencell Railway — Ready');
