@@ -4,17 +4,85 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Edencell Railway</title>
-    <script src="capacitor.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            background: #0b0a1a; 
+            color: #e0e0ff; 
+            font-family: system-ui, -apple-system, sans-serif; 
+            padding: 24px;
+            min-height: 100vh;
+        }
+        h1 { 
+            font-size: 24px; 
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        h1::before {
+            content: "🚂";
+            font-size: 28px;
+        }
+        #status { 
+            font-size: 16px; 
+            opacity: 0.7;
+            margin-bottom: 24px;
+        }
+        #log { 
+            font-size: 14px; 
+            opacity: 0.8;
+            line-height: 1.8;
+            background: rgba(255,255,255,0.03);
+            padding: 16px;
+            border-radius: 8px;
+        }
+        .ok { color: #90ee90; }
+        .err { color: #ffb3b3; }
+    </style>
 </head>
-<body style="background:#0b0a1a;color:#e0e0ff;font-family:sans-serif;padding:20px;">
-    <h1>🚂 Edencell Railway</h1>
-    <p>Council simulation loading...</p>
+<body>
+    <h1>Edencell Railway</h1>
+    <p id="status">Council simulation loading...</p>
+    <div id="log"></div>
 
-    <script src="core/council.js"></script>
-    <script src="core/voting.js"></script>
-    <script src="core/reputation.js"></script>
-    <script src="core/memory.js"></script>
-    <script src="core/storage.js"></script>
-    <script src="railway.js"></script>
+    <script type="module">
+        function log(msg, type = '') {
+            const logDiv = document.getElementById('log');
+            const prefix = type === 'err' ? '❌ ' : '✅ ';
+            logDiv.innerHTML += `<span class="${type}">${prefix}${msg}</span><br>`;
+            console.log(msg);
+        }
+
+        log('HTML loaded');
+
+        try {
+            const { createCouncil } = await import('./core/council.js');
+            log('council.js loaded');
+            
+            await import('./core/voting.js');
+            log('voting.js loaded');
+            
+            await import('./core/reputation.js');
+            log('reputation.js loaded');
+            
+            await import('./core/memory.js');
+            log('memory.js loaded');
+            
+            await import('./core/storage.js');
+            log('storage.js loaded');
+
+            const council = createCouncil();
+            log(`Council ready — ${council.length} councillors active`);
+
+            document.getElementById('status').textContent = '🚂 Simulation Ready — All Systems Online';
+            log('Edencell Railway v1.0 — Running!');
+            
+        } catch (err) {
+            log(`Error: ${err.message}`, 'err');
+            document.getElementById('status').textContent = '⚠️ Loading Error — Check Files';
+            console.error(err);
+        }
+    </script>
 </body>
 </html>
