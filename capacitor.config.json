@@ -1,0 +1,6 @@
+{
+  "appId": "org.edencell.railway",
+  "appName": "Edencell Railway",
+  "webDir": "www",
+  "bundledWebRuntime": true
+}
