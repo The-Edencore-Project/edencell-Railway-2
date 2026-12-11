@@ -1,0 +1,16 @@
+{
+  "name": "edencell-railway",
+  "version": "1.0.0",
+  "description": "APK-first railway simulation powered by Edencell councils",
+  "scripts": {
+    "sync": "npx cap sync",
+    "open-android": "npx cap open android"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/android": "^6.0.0"
+  }
+}
