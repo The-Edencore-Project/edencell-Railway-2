@@ -6,83 +6,336 @@
     <title>Edencell Railway</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { 
-            background: #0b0a1a; 
-            color: #e0e0ff; 
-            font-family: system-ui, -apple-system, sans-serif; 
-            padding: 24px;
+        body {
+            background: #0b0a1a;
+            color: #e0e0ff;
+            font-family: system-ui, -apple-system, sans-serif;
+            padding: 16px;
             min-height: 100vh;
         }
-        h1 { 
-            font-size: 24px; 
-            margin-bottom: 8px;
+        header { text-align: center; margin-bottom: 20px; }
+        h1 { font-size: 22px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        h2 { font-size: 18px; margin-bottom: 12px; color: #b0b8ff; }
+        h3 { font-size: 15px; margin-bottom: 8px; }
+
+        .card {
+            background: rgba(255,255,255,0.04);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+
+        .scenario-title { font-size: 17px; font-weight: 600; margin-bottom: 8px; color: #ffd080; }
+        .scenario-desc { font-size: 14px; line-height: 1.6; opacity: 0.85; margin-bottom: 16px; }
+
+        .councillor-row {
             display: flex;
             align-items: center;
-            gap: 10px;
-        }
-        h1::before {
-            content: "🚂";
-            font-size: 28px;
-        }
-        #status { 
-            font-size: 16px; 
-            opacity: 0.7;
-            margin-bottom: 24px;
-        }
-        #log { 
-            font-size: 14px; 
-            opacity: 0.8;
-            line-height: 1.8;
+            padding: 10px 12px;
             background: rgba(255,255,255,0.03);
-            padding: 16px;
             border-radius: 8px;
+            margin-bottom: 8px;
+            transition: background 0.2s;
         }
-        .ok { color: #90ee90; }
-        .err { color: #ffb3b3; }
+        .councillor-row:hover { background: rgba(255,255,255,0.06); }
+        .councillor-emoji { font-size: 24px; margin-right: 12px; }
+        .councillor-info { flex: 1; }
+        .councillor-name { font-weight: 500; font-size: 15px; }
+        .councillor-role { font-size: 12px; opacity: 0.5; }
+        .weight-bar {
+            width: 60px;
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            margin-top: 4px;
+        }
+        .weight-fill {
+            height: 100%;
+            background: #60a5fa;
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+        .vote-indicator { font-size: 18px; min-width: 30px; text-align: center; }
+
+        .btn {
+            padding: 12px 20px;
+            border-radius: 8px;
+            border: none;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-primary { background: #3b82f6; color: white; width: 100%; margin-top: 8px; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-secondary { background: rgba(255,255,255,0.08); color: #e0e0ff; flex: 1; margin: 4px; }
+        .btn-yes { background: #16a34a; color: white; }
+        .btn-no { background: #dc2626; color: white; }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .button-row { display: flex; gap: 8px; margin-top: 12px; }
+
+        .result-text { font-size: 16px; font-weight: 600; margin: 12px 0; }
+        .outcome-good { color: #90ee90; }
+        .outcome-bad { color: #ffb3b3; }
+        .log-line { font-size: 13px; opacity: 0.7; margin-bottom: 4px; line-height: 1.5; }
+
+        .hidden { display: none !important; }
     </style>
 </head>
 <body>
-    <h1>Edencell Railway</h1>
-    <p id="status">Council simulation loading...</p>
-    <div id="log"></div>
+    <header>
+        <h1>🚂 Edencell Railway</h1>
+        <p style="opacity:0.5; font-size:14px;">Council Simulation v1.0</p>
+    </header>
+
+    <!-- Loading Screen -->
+    <div id="loading" class="card">
+        <p id="status">Loading core modules...</p>
+        <div id="log"></div>
+    </div>
+
+    <!-- Main App -->
+    <div id="app" class="hidden">
+        <!-- Scenario Card -->
+        <div class="card">
+            <div class="scenario-title" id="scenarioTitle">🚉 Scenario Loading...</div>
+            <div class="scenario-desc" id="scenarioDesc"></div>
+            
+            <h3>Your Decision</h3>
+            <div class="button-row">
+                <button class="btn btn-yes" id="btnYes">✅ Approve</button>
+                <button class="btn btn-no" id="btnNo">❌ Decline</button>
+            </div>
+        </div>
+
+        <!-- Council Card -->
+        <div class="card">
+            <h2>🏛️ The Council</h2>
+            <div id="councilList"></div>
+        </div>
+
+        <!-- Results Card -->
+        <div class="card hidden" id="resultsCard">
+            <h2>📊 Results</h2>
+            <div id="resultsContent"></div>
+            <button class="btn btn-primary" id="btnNext">➡️ Next Scenario</button>
+        </div>
+    </div>
 
     <script type="module">
-        function log(msg, type = '') {
-            const logDiv = document.getElementById('log');
-            const prefix = type === 'err' ? '❌ ' : '✅ ';
-            logDiv.innerHTML += `<span class="${type}">${prefix}${msg}</span><br>`;
-            console.log(msg);
+        import { createCouncil, resetCouncilState } from './core/council.js';
+        import { tallyVotes } from './core/voting.js';
+        import { updatePerformance } from './core/reputation.js';
+        import { recordMemory, MEMORY_CATEGORIES } from './core/memory.js';
+        import { saveState, loadState, clearState } from './core/storage.js';
+
+        window.App = {
+            council: null,
+            currentScenario: null,
+            state: 'ready', // ready, voting, results
+            scenarios: [
+                {
+                    id: 'branch-line',
+                    title: 'Reopen the Rural Branch Line',
+                    description: 'A disused railway branch once served a small rural community. Reopening would restore passenger services but requires significant investment and maintenance costs. The line has been closed for 15 years.',
+                    options: ['approve', 'decline'],
+                    // Each councillor's natural stance for this scenario
+                    perspectives: {
+                        solon: { vote: 'approve', reason: 'Restoring connections creates new possibilities for the community.' },
+                        vertex: { vote: 'decline', reason: 'Infrastructure costs are high; the route may not be structurally sound.' },
+                        suma: { vote: 'decline', reason: 'Funds are limited — maintenance costs may outweigh revenue.' },
+                        lumen: { vote: 'approve', reason: 'Long-term community value is clear beyond immediate finances.' },
+                        prism: { vote: 'approve', reason: 'Many residents have no transport alternative — broader social impact matters.' }
+                    },
+                    // Testbed decides what actually happened
+                    outcome: 'approve', // The real-world result
+                    supportedKeys: ['solon', 'lumen', 'prism'] // Who contributed to success
+                }
+            ]
+        };
+
+        function log(msg) {
+            document.getElementById('log').innerHTML += '✅ ' + msg + '<br>';
         }
 
-        log('HTML loaded');
+        async function init() {
+            log('Core modules loaded');
+            
+            const saved = loadState();
+            if (saved && saved.council) {
+                window.App.council = saved.council;
+                log('Loaded saved council state');
+            } else {
+                window.App.council = createCouncil();
+                log('Created new council — 5 councillors active');
+            }
 
-        try {
-            const { createCouncil } = await import('./core/council.js');
-            log('council.js loaded');
+            document.getElementById('loading').classList.add('hidden');
+            document.getElementById('app').classList.remove('hidden');
             
-            await import('./core/voting.js');
-            log('voting.js loaded');
-            
-            await import('./core/reputation.js');
-            log('reputation.js loaded');
-            
-            await import('./core/memory.js');
-            log('memory.js loaded');
-            
-            await import('./core/storage.js');
-            log('storage.js loaded');
-
-            const council = createCouncil();
-            log(`Council ready — ${council.length} councillors active`);
-
-            document.getElementById('status').textContent = '🚂 Simulation Ready — All Systems Online';
-            log('Edencell Railway v1.0 — Running!');
-            
-        } catch (err) {
-            log(`Error: ${err.message}`, 'err');
-            document.getElementById('status').textContent = '⚠️ Loading Error — Check Files';
-            console.error(err);
+            bindEvents();
+            loadScenario(0);
         }
+
+        function bindEvents() {
+            document.getElementById('btnYes').onclick = () => castUserVote('approve');
+            document.getElementById('btnNo').onclick = () => castUserVote('decline');
+            document.getElementById('btnNext').onclick = nextScenario;
+        }
+
+        function loadScenario(index) {
+            if (index >= window.App.scenarios.length) {
+                showFinalSummary();
+                return;
+            }
+
+            window.App.state = 'ready';
+            window.App.currentScenario = window.App.scenarios[index];
+            
+            const s = window.App.currentScenario;
+            document.getElementById('scenarioTitle').textContent = s.title;
+            document.getElementById('scenarioDesc').textContent = s.description;
+            
+            document.getElementById('resultsCard').classList.add('hidden');
+            document.getElementById('btnYes').disabled = false;
+            document.getElementById('btnNo').disabled = false;
+
+            resetVotes();
+            renderCouncil();
+        }
+
+        function resetVotes() {
+            window.App.council = window.App.council.map(c => ({ ...c, vote: null }));
+        }
+
+        function castUserVote(decision) {
+            window.App.state = 'voting';
+            
+            // Councillors form their positions based on scenario perspectives
+            const perspectives = window.App.currentScenario.perspectives;
+            window.App.council = window.App.council.map(c => {
+                const p = perspectives[c.key];
+                return {
+                    ...c,
+                    vote: p.vote,
+                    perspective: p.reason
+                };
+            });
+
+            // Record what happened in memory
+            const scenario = window.App.currentScenario;
+            window.App.council.forEach(c => {
+                recordMemory(window.App.council, c.key, MEMORY_CATEGORIES.DECISIONS, {
+                    scenarioId: scenario.id,
+                    vote: c.vote
+                });
+            });
+
+            tallyAndShow(decision);
+        }
+
+        function tallyAndShow(userDecision) {
+            const result = tallyVotes(window.App.council);
+            showResults(result, userDecision);
+        }
+
+        function showResults(voteResult, userDecision) {
+            window.App.state = 'results';
+            
+            const scenario = window.App.currentScenario;
+            const actualOutcome = scenario.outcome;
+            const wasCorrect = voteResult.winner === actualOutcome;
+
+            // Update reputation based on REAL outcome, not just the vote winner
+            window.App.council = updatePerformance(window.App.council, {
+                supportedKeys: scenario.supportedKeys
+            });
+
+            // Save state
+            saveState(window.App.council);
+
+            let html = '';
+            
+            html += `<p class="result-text ${wasCorrect ? 'outcome-good' : 'outcome-bad'}">
+                ${wasCorrect ? '✅ Outcome Matches Expected Result' : '⚠️ Vote Differed from Actual Outcome'}
+            </p>`;
+
+            html += `<p style="margin-bottom:12px;">The council voted: <strong>${voteResult.winner === 'approve' ? '✅ Approve' : '❌ Decline'}</strong></p>`;
+            
+            html += `<h3>Vote Breakdown</h3>`;
+            for (const [opt, voters] of Object.entries(voteResult.breakdown)) {
+                html += `<div style="margin:4px 0; padding:6px 8px; background:rgba(255,255,255,0.03); border-radius:6px;">
+                    <strong>${opt === 'approve' ? '✅ Approve' : '❌ Decline'}</strong> — ${voters.map(v=>v.name).join(', ')}
+                </div>`;
+            }
+
+            html += `<h3 style="margin-top:16px;">📈 Updated Influence</h3>`;
+            window.App.council.forEach(c => {
+                html += `<div style="display:flex; align-items:center; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.05);">
+                    <span style="font-size:20px; margin-right:10px;">${c.emoji}</span>
+                    <div style="flex:1;">
+                        <div style="font-size:14px; font-weight:500;">${c.name}</div>
+                        <div style="font-size:11px; opacity:0.5;">${c.performance.supported}/${c.performance.total} correct</div>
+                    </div>
+                    <div style="text-align:right; font-size:13px; opacity:0.7;">
+                        ${c.weight.toFixed(2)}x
+                    </div>
+                </div>`;
+            });
+
+            document.getElementById('resultsContent').innerHTML = html;
+            document.getElementById('resultsCard').classList.remove('hidden');
+            document.getElementById('btnYes').disabled = true;
+            document.getElementById('btnNo').disabled = true;
+
+            renderCouncil();
+        }
+
+        function renderCouncil() {
+            const list = document.getElementById('councilList');
+            list.innerHTML = '';
+            
+            window.App.council.forEach(c => {
+                const voteIcon = c.vote === null ? '⚪' : (c.vote === 'approve' ? '✅' : '❌');
+                const weightPct = ((c.weight - 0.5) / 1.0) * 100;
+                
+                list.innerHTML += `
+                    <div class="councillor-row">
+                        <span class="councillor-emoji">${c.emoji}</span>
+                        <div class="councillor-info">
+                            <div class="councillor-name">${c.name}</div>
+                            <div class="councillor-role">${c.role}</div>
+                            <div class="weight-bar">
+                                <div class="weight-fill" style="width:${weightPct}%"></div>
+                            </div>
+                        </div>
+                        <span class="vote-indicator">${voteIcon}</span>
+                    </div>
+                `;
+            });
+        }
+
+        function nextScenario() {
+            const currentIndex = window.App.scenarios.indexOf(window.App.currentScenario);
+            loadScenario(currentIndex + 1);
+        }
+
+        function showFinalSummary() {
+            document.getElementById('scenarioTitle').textContent = '🎉 Simulation Complete';
+            document.getElementById('scenarioDesc').innerHTML = `
+                All scenarios completed.<br><br>
+                Councillors have learned from the outcomes.<br>
+                State saved automatically.
+            `;
+            document.getElementById('resultsCard').classList.add('hidden');
+            document.getElementById('btnYes').style.display = 'none';
+            document.getElementById('btnNo').style.display = 'none';
+        }
+
+        // Start
+        init();
     </script>
 </body>
 </html>
